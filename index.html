@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>计算器 - 可视化展示</title>
+    <!-- DNS预解析和资源预连接 -->
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <!-- 已移除 Chart.js 依赖：瀑布图使用原生 canvas 绘制，避免网络超时/首屏卡顿 -->
+    <style>
+/* 佣金抽成计算器 - 网页版本样式 */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --primary: #0a7ea4;
+  --primary-light: #e6f4fe;
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --error: #EF4444;
+  --background: #ffffff;
+  --surface: #f5f5f5;
+  --foreground: #11181C;
+  --muted: #687076;
+  --border: #E5E7EB;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #151718;
+    --surface: #1e2022;
+    --foreground: #ECEDEE;
+    --muted: #9BA1A6;
+    --border: #334155;
+  }
+
+  .step-item {
+    background: linear-gradient(135deg, #1e2022 0%, #252728 100%);
+    border-color: #334155;
+  }
+
+  .step-details {
+    background: linear-gradient(135deg, rgba(30, 32, 34, 0.9) 0%, rgba(37, 39, 40, 0.9) 100%);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .detail-value {
+    color: #ECEDEE;
+  }
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  line-height: 1.6;
+  /* 优化字体渲染 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeSpeed;
+}
+
+.container {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* 侧边栏 */
+.sidebar {
+  width: 360px;
+  background-color: var(--surface);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  box-shadow: var(--shadow);
+}
+
+.sidebar-content {
+  padding: 24px;
+}
+
+.app-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--foreground);
+  margin-bottom: 4px;
+}
+
+.app-subtitle {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+/* 表单组 */
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 8px;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.currency-symbol {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.input-wrapper input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 12px 8px;
+  font-size: 16px;
+  color: var(--foreground);
+  outline: none;
+}
+
+.input-wrapper input::placeholder {
+  color: var(--muted);
+}
+
+/* 规则列表 */
+.rules-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.rule-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rule-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.rule-info {
+  flex: 1;
+}
+
+.rule-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 2px;
+}
+
+.rule-percentage {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rule-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rule-btn {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.rule-btn:hover {
+  background-color: var(--surface);
+}
+
+/* 按钮 */
+.btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: white;
+}
+
+.btn-primary:hover {
+  background-color: #086b8f;
+  box-shadow: var(--shadow-lg);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary {
+  background-color: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+  background-color: var(--surface);
+}
+
+.btn-small {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.btn-full {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* 主内容区 */
+.main-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.empty-state-content {
+  text-align: center;
+}
+
+.empty-state-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
+}
+
+.empty-state-text {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+/* 结果容器 */
+.results-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.result-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+
+.card-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.card-value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.card-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 16px;
+}
+
+.initial-amount-card {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--background) 100%);
+}
+
+.final-amount-card {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--background) 100%);
+}
+
+.chart-card {
+  grid-column: 1 / -1;
+}
+
+.chart-card canvas {
+  /* 关键：让 canvas 跟随卡片宽度铺满，否则会用默认 300px 宽导致“挤在一起” */
+  display: block;
+  width: 100% !important;
+  max-height: 300px;
+  height: 300px !important;
+}
+
+.steps-card {
+  grid-column: 1 / -1;
+}
+
+.steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.step-item {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.step-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #0ea5e9 0%, #3b82f6 50%, #8b5cf6 100%);
+  opacity: 0.8;
+}
+
+.step-item:nth-child(1)::before {
+  background: linear-gradient(90deg, #0ea5e9 0%, #06b6d4 100%);
+}
+
+.step-item:nth-child(2)::before {
+  background: linear-gradient(90deg, #3b82f6 0%, #6366f1 100%);
+}
+
+.step-item:nth-child(3)::before {
+  background: linear-gradient(90deg, #8b5cf6 0%, #a855f7 100%);
+}
+
+.step-item:nth-child(4)::before {
+  background: linear-gradient(90deg, #ec4899 0%, #f43f5e 100%);
+}
+
+.step-item:nth-child(5)::before {
+  background: linear-gradient(90deg, #f59e0b 0%, #f97316 100%);
+}
+
+.step-item:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.15);
+  transform: translateY(-3px);
+  border-color: rgba(14, 165, 233, 0.3);
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.step-number {
+  font-size: 14px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: white;
+  padding: 6px 14px;
+  border-radius: 20px;
+  box-shadow: 0 2px 4px rgba(14, 165, 233, 0.3);
+  letter-spacing: 0.5px;
+}
+
+.step-participant {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--foreground);
+  letter-spacing: 0.3px;
+}
+
+.step-percentage {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+  background-color: var(--primary-light);
+  padding: 4px 12px;
+  border-radius: 12px;
+}
+
+.step-details {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 20px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.9) 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(10px);
+}
+
+.step-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 140px;
+}
+
+.detail-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.detail-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f2937;
+  line-height: 1.4;
+  transition: all 0.2s ease;
+  letter-spacing: 0.3px;
+}
+
+.step-detail:hover .detail-value {
+  transform: scale(1.05);
+}
+
+.detail-value.warning {
+  color: #f97316;
+  font-size: 20px;
+  text-shadow: 0 1px 3px rgba(249, 115, 22, 0.15);
+}
+
+.detail-value.success {
+  color: #22c55e;
+  font-size: 20px;
+  text-shadow: 0 1px 3px rgba(34, 197, 94, 0.15);
+}
+
+.step-arrow {
+  color: var(--muted);
+  font-size: 24px;
+  font-weight: 300;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.step-arrow:hover {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.summary-card {
+  grid-column: 1 / -1;
+}
+
+.summary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.summary-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.summary-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--success);
+}
+
+/* 操作按钮 */
+.action-buttons {
+  display: flex;
+  gap: 12px;
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+
+.action-buttons .btn {
+  flex: 1;
+}
+
+/* 模态框 */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background-color: var(--background);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  max-width: 400px;
+  width: 90%;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.modal-close:hover {
+  background-color: var(--surface);
+}
+
+.modal-body {
+  padding: 20px;
+}
+
+.modal-body .form-group {
+  margin-bottom: 16px;
+}
+
+.modal-body input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--foreground);
+  background-color: var(--surface);
+}
+
+.modal-body input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  padding: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-footer .btn {
+  flex: 1;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .container {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    max-height: 40vh;
+  }
+
+  .main-content {
+    flex: 1;
+  }
+
+  .results-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    max-height: 50vh;
+  }
+
+  .sidebar-content {
+    padding: 16px;
+  }
+
+  .app-title {
+    font-size: 24px;
+  }
+
+  .main-content {
+    padding: 16px;
+  }
+
+  .step-details {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .step-arrow {
+    display: none;
+  }
+
+  .step-detail {
+    min-width: 100%;
+    width: 100%;
+  }
+
+  .step-item {
+    padding: 20px;
+  }
+
+  .step-header {
+    margin-bottom: 16px;
+  }
+
+  .detail-value {
+    font-size: 16px;
+  }
+}
+
+/* 滚动条样式 - 使用contain优化重绘 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* 性能优化 */
+.sidebar, .main-content {
+  contain: layout style paint;
+}
+
+.result-card, .step-item, .rule-item {
+  contain: layout style paint;
+}
+
+/* 减少重绘 - 仅在hover时设置will-change */
+.step-item:hover {
+  will-change: transform, box-shadow;
+}
+
+.rule-btn:hover, .btn:hover {
+  will-change: transform;
+}
+
+/* 使用硬件加速 */
+.step-item, .modal-content, .password-container {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+    </style>
+    <style>
+/* 密码验证样式 */
+#passwordOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.3s ease;
+}
+
+#passwordOverlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.password-container {
+  background-color: var(--background);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  padding: 40px;
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+}
+
+.password-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--foreground);
+  margin-bottom: 12px;
+}
+
+.password-subtitle {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 32px;
+}
+
+.password-input-wrapper {
+  margin-bottom: 24px;
+}
+
+.password-input-wrapper input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  font-size: 16px;
+  color: var(--foreground);
+  background-color: var(--surface);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.password-input-wrapper input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.password-error {
+  color: var(--error);
+  font-size: 14px;
+  margin-top: 12px;
+  display: none;
+}
+
+.password-error.show {
+  display: block;
+}
+
+.password-btn {
+  width: 100%;
+  padding: 14px 16px;
+  background-color: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.password-btn:hover {
+  background-color: #086b8f;
+  box-shadow: var(--shadow-lg);
+}
+
+.password-btn:active {
+  transform: scale(0.98);
+}
+    </style>
+</head>
+<body>
+    <!-- 密码验证覆盖层 -->
+    <div id="passwordOverlay">
+      <div class="password-container">
+        <h1 class="password-title">🔐 需要验证</h1>
+        <p class="password-subtitle">请输入密码以访问此页面</p>
+        <div class="password-input-wrapper">
+          <input 
+            type="password" 
+            id="passwordInput" 
+            placeholder="请输入密码"
+            autocomplete="off"
+          >
+          <div class="password-error" id="passwordError">密码错误，请重试</div>
+        </div>
+        <button class="password-btn" id="passwordSubmitBtn">验证</button>
+      </div>
+    </div>
+
+    <div class="container" id="mainContainer" style="display: none;">
+        <!-- 侧边栏 - 输入面板 -->
+        <aside class="sidebar">
+            <div class="sidebar-content">
+                <h1 class="app-title">计算器</h1>
+                <p class="app-subtitle">可视化展示多级抽成流程</p>
+
+                <!-- 初始金额输入 -->
+                <div class="form-group">
+                    <label for="initialAmount">招标价格（元）</label>
+                    <div class="input-wrapper">
+                        <span class="currency-symbol">¥</span>
+                        <input
+                            type="number"
+                            id="initialAmount"
+                            value="11000"
+                            placeholder="输入初始金额"
+                            step="0.01"
+                            min="0"
+                        >
+                    </div>
+                </div>
+
+                <!-- 抽成规则列表 -->
+                <div class="form-group">
+                    <div class="rules-header">
+                        <label>抽成规则</label>
+                        <span class="rule-count" id="ruleCount">3 条</span>
+                    </div>
+                    <div id="rulesList" class="rules-list"></div>
+                    <button id="addRuleBtn" class="btn btn-secondary btn-small">+ 添加规则</button>
+                </div>
+
+                <!-- 快速预设 -->
+                <button id="presetBtn" class="btn btn-secondary btn-full">📋 加载示例数据</button>
+
+                <!-- 计算按钮 -->
+                <button id="calculateBtn" class="btn btn-primary btn-full">计算结果</button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 - 结果展示 -->
+        <main class="main-content">
+            <div id="resultsContainer" class="results-container" style="display: none;">
+                <!-- 初始金额卡片 -->
+                <div class="result-card initial-amount-card">
+                    <p class="card-label">招标价格</p>
+                    <p class="card-value" id="displayInitialAmount">¥11,000.00</p>
+                </div>
+
+                <!-- 瀑布图 -->
+                <div class="result-card chart-card">
+                    <h2 class="card-title">资金流向瀑布图</h2>
+                    <canvas id="waterfallChart"></canvas>
+                </div>
+
+                <!-- 流程步骤 -->
+                <div class="result-card steps-card">
+                    <h2 class="card-title">抽成流程详情</h2>
+                    <div id="stepsList" class="steps-list"></div>
+                </div>
+
+                <!-- 最终结果 -->
+                <div class="result-card final-amount-card">
+                    <p class="card-label">最终分包金额</p>
+                    <p class="card-value" id="displayFinalAmount">¥8,019.00</p>
+                    <p class="card-subtitle" id="displayReduction">相比初始金额减少: ¥2,981.00</p>
+                </div>
+
+                <!-- 各方总获得 -->
+                <div class="result-card summary-card">
+                    <h2 class="card-title">各方总获得</h2>
+                    <div id="summaryList" class="summary-list"></div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="action-buttons">
+                    <button id="backBtn" class="btn btn-secondary">← 返回编辑</button>
+                    <button id="shareBtn" class="btn btn-primary">分享结果</button>
+                </div>
+            </div>
+
+            <!-- 空状态 -->
+            <div id="emptyState" class="empty-state">
+                <div class="empty-state-content">
+                    <p class="empty-state-icon">📊</p>
+                    <p class="empty-state-text">输入价格和抽成规则，点击"计算结果"查看详细分析</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 编辑规则模态框 -->
+    <div id="editModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>编辑规则</h2>
+                <button class="modal-close" id="closeModalBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="editRuleName">参与方名称</label>
+                    <input type="text" id="editRuleName" placeholder="输入参与方名称">
+                </div>
+                <div class="form-group">
+                    <label for="editRulePercentage">抽成比例 (%)</label>
+                    <input type="number" id="editRulePercentage" placeholder="0-100" step="0.1" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label for="editRuleBaseAmount">抽成前计算方式</label>
+                    <select id="editRuleBaseAmount" style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; color: var(--foreground); background-color: var(--surface);">
+                        <option value="initial">招标价格</option>
+                        <option value="previous">前一步的抽成后金额</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelEditBtn" class="btn btn-secondary">取消</button>
+                <button id="saveEditBtn" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+/**
+ * 工具函数 - 防抖和节流
+ */
+// 防抖函数
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func(...args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
+
+// 节流函数
+function throttle(func, limit) {
+  let inThrottle;
+  return function(...args) {
+    if (!inThrottle) {
+      func.apply(this, args);
+      inThrottle = true;
+      setTimeout(() => inThrottle = false, limit);
+    }
+  };
+}
+
+/**
+ * 画布适配：让 canvas 在不同 DPR 下清晰显示
+ */
+function resizeCanvasToDisplaySize(canvas, heightPx = null) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const cssWidth = rect.width;
+  const cssHeight = heightPx != null ? heightPx : rect.height;
+  if (!cssWidth || !cssHeight) return false;
+
+  const width = Math.floor(cssWidth * dpr);
+  const height = Math.floor(cssHeight * dpr);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return true;
+}
+
+/**
+ * 佣金抽成计算引擎（网页版本）
+ */
+
+class CommissionCalculator {
+  /**
+   * 计算多级抽成过程
+   * @param {number} initialAmount 初始金额
+   * @param {Array} rules 抽成规则数组
+   * @returns {Object} 计算结果
+   */
+  static calculate(initialAmount, rules) {
+    if (initialAmount <= 0 || rules.length === 0) {
+      return {
+        initialAmount,
+        rules,
+        steps: [],
+        finalAmount: initialAmount,
+        totalCommissions: {},
+      };
+    }
+
+    const steps = [];
+    const totalCommissions = {};
+    let remainingAmount = initialAmount; // 当前剩余金额（累积计算）
+
+    // 初始化每个参与方的总佣金
+    rules.forEach((rule) => {
+      if (!totalCommissions[rule.name]) {
+        totalCommissions[rule.name] = 0;
+      }
+    });
+
+    // 按顺序应用每条规则
+    rules.forEach((rule, index) => {
+      // 根据 baseAmount 设置决定使用哪个金额作为抽成前（用于计算抽成金额）
+      const baseAmount = rule.baseAmount === 'previous' ? remainingAmount : initialAmount;
+      const commissionAmount = (baseAmount * rule.percentage) / 100;
+      
+      // 更新剩余金额：累积减去抽成金额
+      remainingAmount = remainingAmount - commissionAmount;
+
+      steps.push({
+        stepNumber: index + 1,
+        participantName: rule.name,
+        percentage: rule.percentage,
+        amountBefore: baseAmount, // 显示用的抽成前金额
+        commissionAmount,
+        amountAfter: remainingAmount, // 累积后的剩余金额
+      });
+
+      // 累加该参与方获得的佣金
+      totalCommissions[rule.name] += commissionAmount;
+    });
+
+    // 最终金额为剩余金额（已累积减去所有抽成金额）
+    const finalAmount = remainingAmount;
+
+    return {
+      initialAmount,
+      rules,
+      steps,
+      finalAmount,
+      totalCommissions,
+    };
+  }
+
+  /**
+   * 格式化金额为人民币字符串（缓存优化版）
+   */
+  static formatCurrency(amount) {
+    // 使用更快的格式化方式
+    return `¥${amount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  }
+
+  /**
+   * 格式化百分比
+   */
+  static formatPercentage(percentage) {
+    return `${percentage.toFixed(1)}%`;
+  }
+
+  /**
+   * 生成唯一ID
+   */
+  static generateId() {
+    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  }
+}
+
+/**
+ * 规则管理器
+ */
+class RulesManager {
+  constructor() {
+    this.rules = [
+      { id: this.generateId(), name: '参与方A', percentage: 10, baseAmount: 'initial' },
+      { id: this.generateId(), name: '参与方B', percentage: 10, baseAmount: 'initial' },
+      { id: this.generateId(), name: '参与方C', percentage: 10, baseAmount: 'initial' },
+    ];
+  }
+
+  generateId() {
+    return CommissionCalculator.generateId();
+  }
+
+  addRule() {
+    this.rules.push({
+      id: this.generateId(),
+      name: '',
+      percentage: 10,
+      baseAmount: 'initial',
+    });
+  }
+
+  deleteRule(id) {
+    this.rules = this.rules.filter((rule) => rule.id !== id);
+  }
+
+  updateRule(id, name, percentage, baseAmount) {
+    const rule = this.rules.find((r) => r.id === id);
+    if (rule) {
+      rule.name = name;
+      rule.percentage = percentage;
+      rule.baseAmount = baseAmount || 'initial';
+    }
+  }
+
+  getRules() {
+    return this.rules;
+  }
+
+  loadPreset() {
+    this.rules = [
+      { id: this.generateId(), name: '参与方A', percentage: 10, baseAmount: 'initial' },
+      { id: this.generateId(), name: '参与方B', percentage: 10, baseAmount: 'initial' },
+      { id: this.generateId(), name: '参与方C', percentage: 10, baseAmount: 'initial' },
+    ];
+  }
+
+  validate() {
+    const errors = [];
+
+    if (this.rules.length === 0) {
+      errors.push('请至少添加一条抽成规则');
+    }
+
+    this.rules.forEach((rule, index) => {
+      if (!rule.name.trim()) {
+        errors.push(`第 ${index + 1} 条规则的参与方名称不能为空`);
+      }
+      if (isNaN(rule.percentage) || rule.percentage < 0 || rule.percentage > 100) {
+        errors.push(`第 ${index + 1} 条规则的抽成比例必须在 0-100 之间`);
+      }
+    });
+
+    return errors;
+  }
+}
+
+// 导出到全局作用域
+window.CommissionCalculator = CommissionCalculator;
+window.RulesManager = RulesManager;
+
+/**
+ * 佣金抽成计算器 - 网页版本UI控制
+ */
+
+class CommissionUI {
+  constructor() {
+    this.rulesManager = new RulesManager();
+    this.currentResult = null;
+    this.editingRuleId = null;
+    this.waterfallChart = null;
+
+    this.initializeElements();
+    this.attachEventListeners();
+    this.renderRules();
+  }
+
+  initializeElements() {
+    this.initialAmountInput = document.getElementById('initialAmount');
+    this.rulesList = document.getElementById('rulesList');
+    this.ruleCount = document.getElementById('ruleCount');
+    this.addRuleBtn = document.getElementById('addRuleBtn');
+    this.presetBtn = document.getElementById('presetBtn');
+    this.calculateBtn = document.getElementById('calculateBtn');
+    this.resultsContainer = document.getElementById('resultsContainer');
+    this.emptyState = document.getElementById('emptyState');
+    this.backBtn = document.getElementById('backBtn');
+    this.shareBtn = document.getElementById('shareBtn');
+    this.editModal = document.getElementById('editModal');
+    this.closeModalBtn = document.getElementById('closeModalBtn');
+    this.cancelEditBtn = document.getElementById('cancelEditBtn');
+    this.saveEditBtn = document.getElementById('saveEditBtn');
+    this.editRuleName = document.getElementById('editRuleName');
+    this.editRulePercentage = document.getElementById('editRulePercentage');
+    this.editRuleBaseAmount = document.getElementById('editRuleBaseAmount');
+    this.stepsList = document.getElementById('stepsList');
+    this.summaryList = document.getElementById('summaryList');
+  }
+
+  attachEventListeners() {
+    this.addRuleBtn.addEventListener('click', () => this.handleAddRule());
+    this.presetBtn.addEventListener('click', () => this.handleLoadPreset());
+    this.calculateBtn.addEventListener('click', () => this.handleCalculate());
+    this.backBtn.addEventListener('click', () => this.showInputPanel());
+    this.shareBtn.addEventListener('click', () => this.handleShare());
+    this.closeModalBtn.addEventListener('click', () => this.closeModal());
+    this.cancelEditBtn.addEventListener('click', () => this.closeModal());
+    this.saveEditBtn.addEventListener('click', () => this.handleSaveEdit());
+
+    // 规则列表：事件委托（避免每次 renderRules 都绑定大量监听器）
+    this.rulesList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button.rule-btn');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (!id) return;
+      if (btn.classList.contains('rule-edit')) {
+        this.handleEditRule(id);
+      } else if (btn.classList.contains('rule-delete')) {
+        this.handleDeleteRule(id);
+      }
+    });
+
+    // 窗口尺寸变化时重绘图表（自适应宽度）
+    window.addEventListener('resize', debounce(() => {
+      if (this.currentResult && this.resultsContainer && this.resultsContainer.style.display !== 'none') {
+        this.drawWaterfallChart();
+      }
+    }, 150));
+  }
+
+  renderRules() {
+    const rules = this.rulesManager.getRules();
+    
+    // 使用文档片段优化DOM操作
+    const fragment = document.createDocumentFragment();
+
+    rules.forEach((rule) => {
+      const ruleElement = document.createElement('div');
+      ruleElement.className = 'rule-item';
+      const baseAmountText = (rule.baseAmount === 'previous' ? '前一步抽成后' : '招标价格');
+      ruleElement.innerHTML = `
+        <div class="rule-info">
+          <p class="rule-name">${rule.name || '未命名'}</p>
+          <p class="rule-percentage">抽成: ${CommissionCalculator.formatPercentage(rule.percentage)} | 基于: ${baseAmountText}</p>
+        </div>
+        <div class="rule-actions">
+          <button class="rule-btn rule-edit" data-id="${rule.id}" title="编辑">✏️</button>
+          <button class="rule-btn rule-delete" data-id="${rule.id}" title="删除">🗑️</button>
+        </div>
+      `;
+
+      fragment.appendChild(ruleElement);
+    });
+
+    // 一次性更新DOM
+    this.rulesList.innerHTML = '';
+    this.rulesList.appendChild(fragment);
+    this.ruleCount.textContent = `${rules.length} 条`;
+  }
+
+  handleAddRule() {
+    this.rulesManager.addRule();
+    this.renderRules();
+  }
+
+  handleDeleteRule(id) {
+    if (confirm('确定要删除这条规则吗？')) {
+      this.rulesManager.deleteRule(id);
+      this.renderRules();
+    }
+  }
+
+  handleEditRule(id) {
+    const rules = this.rulesManager.getRules();
+    const rule = rules.find((r) => r.id === id);
+    if (rule) {
+      this.editingRuleId = id;
+      this.editRuleName.value = rule.name;
+      this.editRulePercentage.value = rule.percentage;
+      this.editRuleBaseAmount.value = rule.baseAmount || 'initial';
+      this.openModal();
+    }
+  }
+
+  handleSaveEdit() {
+    const name = this.editRuleName.value.trim();
+    const percentage = parseFloat(this.editRulePercentage.value);
+    const baseAmount = this.editRuleBaseAmount.value;
+
+    if (!name) {
+      alert('参与方名称不能为空');
+      return;
+    }
+
+    if (isNaN(percentage) || percentage < 0 || percentage > 100) {
+      alert('抽成比例必须在 0-100 之间');
+      return;
+    }
+
+    this.rulesManager.updateRule(this.editingRuleId, name, percentage, baseAmount);
+    this.renderRules();
+    this.closeModal();
+  }
+
+  handleLoadPreset() {
+    this.rulesManager.loadPreset();
+    this.initialAmountInput.value = '11000';
+    this.renderRules();
+  }
+
+  handleCalculate() {
+    const initialAmount = parseFloat(this.initialAmountInput.value);
+
+    if (isNaN(initialAmount) || initialAmount <= 0) {
+      alert('请输入有效的初始金额');
+      return;
+    }
+
+    const rules = this.rulesManager.getRules();
+    const errors = this.rulesManager.validate();
+
+    if (errors.length > 0) {
+      alert('输入错误：\n' + errors.join('\n'));
+      return;
+    }
+
+    this.currentResult = CommissionCalculator.calculate(initialAmount, rules);
+    this.displayResults();
+  }
+
+  displayResults() {
+    if (!this.currentResult) return;
+
+    // 先切换显示，确保 canvas 有真实尺寸（否则图表可能渲染为 0 宽高导致空白）
+    this.emptyState.style.display = 'none';
+    this.resultsContainer.style.display = 'block';
+
+    // 显示初始金额
+    document.getElementById('displayInitialAmount').textContent =
+      CommissionCalculator.formatCurrency(this.currentResult.initialAmount);
+
+    // 显示最终金额
+    document.getElementById('displayFinalAmount').textContent =
+      CommissionCalculator.formatCurrency(this.currentResult.finalAmount);
+
+    // 显示减少金额
+    const reduction = this.currentResult.initialAmount - this.currentResult.finalAmount;
+    document.getElementById('displayReduction').textContent =
+      `相比初始金额减少: ${CommissionCalculator.formatCurrency(reduction)}`;
+
+    // 显示流程步骤
+    this.renderSteps();
+
+    // 显示各方总获得
+    this.renderSummary();
+
+    // 等一帧让布局完成，再绘制瀑布图（避免容器刚显示时尺寸未就绪）
+    requestAnimationFrame(() => {
+      this.drawWaterfallChart();
+    });
+  }
+
+  renderSteps() {
+    // 使用文档片段优化DOM操作
+    const fragment = document.createDocumentFragment();
+
+    this.currentResult.steps.forEach((step) => {
+      const stepElement = document.createElement('div');
+      stepElement.className = 'step-item';
+      stepElement.innerHTML = `
+        <div class="step-header">
+          <span class="step-number">第${step.stepNumber}步</span>
+          <span class="step-participant">${step.participantName}</span>
+          <span class="step-percentage">${CommissionCalculator.formatPercentage(step.percentage)}</span>
+        </div>
+        <div class="step-details">
+          <div class="step-detail">
+            <span class="detail-label">抽成前</span>
+            <span class="detail-value">${CommissionCalculator.formatCurrency(step.amountBefore)}</span>
+          </div>
+          <div class="step-arrow">→</div>
+          <div class="step-detail">
+            <span class="detail-label">抽成金额</span>
+            <span class="detail-value warning">${CommissionCalculator.formatCurrency(step.commissionAmount)}</span>
+          </div>
+          <div class="step-arrow">→</div>
+          <div class="step-detail">
+            <span class="detail-label">抽成后</span>
+            <span class="detail-value success">${CommissionCalculator.formatCurrency(step.amountAfter)}</span>
+          </div>
+        </div>
+      `;
+      fragment.appendChild(stepElement);
+    });
+    
+    // 一次性更新DOM
+    this.stepsList.innerHTML = '';
+    this.stepsList.appendChild(fragment);
+  }
+
+  renderSummary() {
+    // 使用文档片段优化DOM操作
+    const fragment = document.createDocumentFragment();
+
+    Object.entries(this.currentResult.totalCommissions).forEach(([name, amount]) => {
+      const summaryElement = document.createElement('div');
+      summaryElement.className = 'summary-item';
+      summaryElement.innerHTML = `
+        <span class="summary-name">${name}</span>
+        <span class="summary-amount">${CommissionCalculator.formatCurrency(amount)}</span>
+      `;
+      fragment.appendChild(summaryElement);
+    });
+    
+    // 一次性更新DOM
+    this.summaryList.innerHTML = '';
+    this.summaryList.appendChild(fragment);
+  }
+
+  drawWaterfallChart() {
+    const canvas = document.getElementById('waterfallChart');
+    if (!canvas) return;
+
+    if (!this.currentResult) return;
+
+    // canvas 可能还没布局好，重试一帧
+    if (!resizeCanvasToDisplaySize(canvas)) {
+      requestAnimationFrame(() => this.drawWaterfallChart());
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.width / dpr;
+    const height = canvas.height / dpr;
+
+    // 处理 DPR 缩放
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    // 数据：显示每步后的剩余金额（与之前 Chart.js 一致）
+    const labels = ['初始', ...this.currentResult.steps.map((s) => `第${s.stepNumber}步`), '最终'];
+    const data = [
+      this.currentResult.initialAmount,
+      ...this.currentResult.steps.map((s) => s.amountAfter),
+      this.currentResult.finalAmount,
+    ];
+
+    const maxValue = Math.max(...data, 0);
+    if (maxValue <= 0) return;
+
+    // 先设定字体，用于测量刻度文字宽度
+    ctx.font = '12px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif';
+
+    // 动态计算左侧留白：避免大数字被 canvas 边界裁切（你截图里只剩 ,000.00）
+    const gridLines = 5;
+    const gridLabels = [];
+    let maxLabelW = 0;
+    for (let i = 0; i <= gridLines; i++) {
+      const value = maxValue * (1 - i / gridLines);
+      const label = CommissionCalculator.formatCurrency(value);
+      gridLabels.push(label);
+      maxLabelW = Math.max(maxLabelW, ctx.measureText(label).width);
+    }
+
+    const padding = {
+      left: Math.max(56, Math.ceil(maxLabelW) + 16), // 文字宽度 + 间距
+      right: 20,
+      top: 16,
+      bottom: 44
+    };
+
+    const plotW = Math.max(0, width - padding.left - padding.right);
+    const plotH = Math.max(0, height - padding.top - padding.bottom);
+    if (plotW <= 0 || plotH <= 0) return;
+
+    // 背景
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    // 坐标轴与网格
+    ctx.strokeStyle = 'rgba(17, 24, 28, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(17, 24, 28, 0.7)';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    for (let i = 0; i <= gridLines; i++) {
+      const y = padding.top + (plotH * i) / gridLines;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y);
+      ctx.lineTo(padding.left + plotW, y);
+      ctx.stroke();
+
+      const label = gridLabels[i];
+      // 右对齐绘制到 padding.left - 8，避免文字向左溢出被裁切
+      ctx.fillText(label, padding.left - 8, y + 4);
+    }
+
+    // 柱子
+    const n = data.length;
+    const gap = Math.min(16, plotW / (n * 6));
+    const barW = Math.max(18, (plotW - gap * (n - 1)) / n);
+
+    const colors = [
+      '#0a7ea4',
+      ...this.currentResult.steps.map((_, i) => (i % 2 === 0 ? '#22C55E' : '#F59E0B')),
+      '#0a7ea4',
+    ];
+
+    ctx.textAlign = 'center';
+    for (let i = 0; i < n; i++) {
+      const v = data[i];
+      const h = (v / maxValue) * plotH;
+      const x = padding.left + i * (barW + gap);
+      const y = padding.top + (plotH - h);
+
+      // 圆角矩形（简单版）
+      const r = 4;
+      ctx.fillStyle = colors[i] || '#0a7ea4';
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + barW - r, y);
+      ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+      ctx.lineTo(x + barW, y + h - r);
+      ctx.quadraticCurveTo(x + barW, y + h, x + barW - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 顶部数值
+      ctx.fillStyle = 'rgba(17, 24, 28, 0.85)';
+      ctx.font = '12px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif';
+      ctx.fillText(CommissionCalculator.formatCurrency(v), x + barW / 2, Math.max(12, y - 6));
+
+      // 底部标签
+      ctx.fillStyle = 'rgba(17, 24, 28, 0.7)';
+      ctx.fillText(labels[i], x + barW / 2, padding.top + plotH + 26);
+    }
+  }
+
+  showInputPanel() {
+    this.emptyState.style.display = 'block';
+    this.resultsContainer.style.display = 'none';
+    this.currentResult = null;
+  }
+
+  handleShare() {
+    if (!this.currentResult) return;
+
+    let text = `佣金抽成计算结果\n\n`;
+    text += `招标价格: ${CommissionCalculator.formatCurrency(this.currentResult.initialAmount)}\n\n`;
+    text += `抽成流程:\n`;
+
+    this.currentResult.steps.forEach((step) => {
+      text += `${step.stepNumber}. ${step.participantName} 抽成 ${CommissionCalculator.formatPercentage(step.percentage)}: ${CommissionCalculator.formatCurrency(step.commissionAmount)}\n`;
+    });
+
+    text += `\n最终分包金额: ${CommissionCalculator.formatCurrency(this.currentResult.finalAmount)}\n\n`;
+    text += `各方总获得:\n`;
+
+    Object.entries(this.currentResult.totalCommissions).forEach(([name, amount]) => {
+      text += `${name}: ${CommissionCalculator.formatCurrency(amount)}\n`;
+    });
+
+    // 复制到剪贴板（带错误处理）
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('结果已复制到剪贴板');
+      }).catch((err) => {
+        console.error('复制失败:', err);
+        this.fallbackCopyText(text);
+      });
+    } else {
+      this.fallbackCopyText(text);
+    }
+  }
+
+  fallbackCopyText(text) {
+    // 降级复制方案
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      alert('结果已复制到剪贴板');
+    } catch (err) {
+      alert('复制失败,请手动复制');
+      console.error('复制失败:', err);
+    }
+    document.body.removeChild(textarea);
+  }
+
+  openModal() {
+    this.editModal.style.display = 'flex';
+    this.editRuleName.focus();
+  }
+
+  closeModal() {
+    this.editModal.style.display = 'none';
+    this.editingRuleId = null;
+  }
+}
+
+// 密码验证功能
+const PASSWORD = '15935988'; // 默认密码，可以修改
+
+// 应用初始化：尽量让“显示主界面”先完成渲染，再在空闲时初始化 JS 逻辑，减少卡顿
+let __appInited = false;
+function initAppOnce() {
+  if (__appInited) return;
+  __appInited = true;
+  window.__commissionUI = new CommissionUI();
+}
+
+function scheduleInitApp() {
+  const start = () => {
+    if (window.requestIdleCallback) {
+      requestIdleCallback(() => initAppOnce(), { timeout: 800 });
+    } else {
+      setTimeout(() => initAppOnce(), 0);
+    }
+  };
+  // 双 rAF：确保首帧/样式切换先绘制出来
+  requestAnimationFrame(() => requestAnimationFrame(start));
+}
+
+function checkPasswordAuth() {
+  const authKey = 'password_auth';
+  const authTime = 'password_auth_time';
+  const authExpiry = 8 * 60 * 60 * 1000; // 8小时过期
+  
+  try {
+    const storedAuth = sessionStorage.getItem(authKey);
+    if (storedAuth !== 'true') return false;
+    
+    const storedTime = sessionStorage.getItem(authTime);
+    if (!storedTime) return false;
+    
+    const timeDiff = Date.now() - parseInt(storedTime, 10);
+    if (timeDiff < authExpiry) {
+      return true;
+    }
+    
+    // 过期，清除
+    sessionStorage.removeItem(authKey);
+    sessionStorage.removeItem(authTime);
+  } catch (e) {
+    // sessionStorage可能被禁用
+    return false;
+  }
+  
+  return false;
+}
+
+function setPasswordAuth() {
+  sessionStorage.setItem('password_auth', 'true');
+  sessionStorage.setItem('password_auth_time', Date.now().toString());
+}
+
+function initPasswordAuth() {
+  const passwordOverlay = document.getElementById('passwordOverlay');
+  const mainContainer = document.getElementById('mainContainer');
+  const passwordInput = document.getElementById('passwordInput');
+  const passwordSubmitBtn = document.getElementById('passwordSubmitBtn');
+  const passwordError = document.getElementById('passwordError');
+  
+  // 检查是否已通过验证
+  if (checkPasswordAuth()) {
+    passwordOverlay.style.display = 'none';
+    mainContainer.style.display = 'flex';
+    // 初始化应用
+    scheduleInitApp();
+    return;
+  }
+  
+  // 显示密码输入界面(默认已显示,无需设置)
+  
+  // 回车键提交
+  passwordInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+      validatePassword();
+    }
+  });
+  
+  // 点击按钮提交
+  passwordSubmitBtn.addEventListener('click', validatePassword);
+  
+  // 聚焦输入框
+  passwordInput.focus();
+  
+  function validatePassword() {
+    const inputPassword = passwordInput.value.trim();
+    
+    if (inputPassword === PASSWORD) {
+      // 密码正确
+      setPasswordAuth();
+      passwordError.classList.remove('show');
+      passwordOverlay.classList.add('hidden');
+      
+      // 延迟显示主内容，等待淡出动画
+      setTimeout(() => {
+        passwordOverlay.style.display = 'none';
+        mainContainer.style.display = 'flex';
+        // 初始化应用
+        scheduleInitApp();
+      }, 300);
+    } else {
+      // 密码错误
+      passwordError.classList.add('show');
+      passwordInput.value = '';
+      passwordInput.focus();
+      
+      // 添加错误动画
+      passwordInput.style.animation = 'shake 0.5s';
+      setTimeout(() => {
+        passwordInput.style.animation = '';
+      }, 500);
+    }
+  }
+}
+
+// 添加错误动画
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+`;
+document.head.appendChild(style);
+
+// 初始化密码验证 - 立即执行,不等待DOMContentLoaded
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initPasswordAuth);
+} else {
+  // DOM已经加载完成,立即初始化
+  initPasswordAuth();
+}
+    </script>
+</body>
+</html>
